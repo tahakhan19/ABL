@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { Activity, ArrowDownToLine, ArrowLeftRight, Boxes, ClipboardList, Factory, FileBarChart2, PackageCheck, PackagePlus, Settings2, Users, WalletCards, Wrench } from "lucide-react";
+import { Activity, ArrowLeftRight, Boxes, ClipboardList, Factory, FileBarChart2, PackageCheck, PackagePlus, Settings2, Users, WalletCards, Wrench } from "lucide-react";
 
 const navigation = [
   { label: "Overview", href: "/", icon: Activity, active: true },
   { label: "Inventory", href: "/inventory", icon: Boxes },
-  { label: "Material receiving", href: "/receiving/material", icon: PackagePlus },
-  { label: "Bullet receiving", href: "/receiving/bullets", icon: ArrowDownToLine },
+  { label: "Create product", href: "/products", icon: PackagePlus },
   { label: "Material issuance", href: "/issues/material", icon: ArrowLeftRight },
   { label: "Finished goods", href: "/production/receipts", icon: PackageCheck },
   { label: "Workers", href: "/workers", icon: Users },
@@ -50,7 +49,7 @@ export default function DashboardPage() {
           <div className="metrics-grid">{cards.map(({ title, unit, icon: Icon }) => <article className="metric-card" key={title}><div className="metric-top"><span>{title}</span><span className="metric-icon"><Icon size={17} /></span></div><p className="metric-value">â€”</p><div className="metric-foot"><span>{unit}</span><span className="quiet">Awaiting database</span></div></article>)}</div>
 
           <div className="lower-grid"><section className="panel"><div className="panel-heading"><div><h2>Recent activity</h2><p>Latest posted stock movements</p></div><Link href="/ledger" className="text-link">Open ledger <span>â†—</span></Link></div><div className="empty-state"><div className="empty-icon"><ClipboardList size={21} /></div><strong>No transactions yet</strong><p>Posted receipts and issues will show here.</p></div></section>
-            <section className="panel quick-panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Record the next movement</p></div></div><div className="quick-actions"><Link href="/receiving/material"><PackagePlus size={17} /><span><b>Receive plugs</b><small>Record incoming raw material</small></span><i>â€º</i></Link><Link href="/receiving/bullets"><ArrowDownToLine size={17} /><span><b>Receive bullets</b><small>Enter actual batch quantity</small></span><i>â€º</i></Link><Link href="/issues/material"><ArrowLeftRight size={17} /><span><b>Issue to worker</b><small>Create an auditable challan</small></span><i>â€º</i></Link></div></section>
+            <section className="panel quick-panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Record the next movement</p></div></div><div className="quick-actions"><Link href="/products"><PackagePlus size={17} /><span><b>Create product</b><small>Set type, color, logo and quality</small></span><i>›</i></Link><Link href="/inventory"><Boxes size={17} /><span><b>Add inventory</b><small>Record plugs or a bullet batch</small></span><i>›</i></Link><Link href="/issues/material"><ArrowLeftRight size={17} /><span><b>Issue to worker</b><small>Create an auditable challan</small></span><i>›</i></Link></div></section>
           </div>
           <footer className="footer">ARMMS <span>Â·</span> Al-Razzaq Manufacturing Management System <span className="footer-right">Stock is updated only by posted transactions.</span></footer>
         </div>
