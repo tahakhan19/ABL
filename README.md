@@ -9,7 +9,7 @@ Product names are user-created (for example, `650`) with a color, logo and quali
 ## Setup
 
 1. Create or select the Supabase project for ARMMS.
-2. Apply `supabase/migrations/202612270001_armms_foundation.sql` using the Supabase SQL editor or CLI.
+2. Apply both migrations in order: `supabase/migrations/202612270001_armms_foundation.sql`, then `supabase/migrations/202612270002_custom_products_and_vendors.sql`. If a project already applied the first migration, apply only the second one.
 3. In Supabase Authentication, create the initial staff login. Add its user ID to `public.user_profiles` as the owner, for example: `insert into public.user_profiles (id, full_name, role) values ('AUTH_USER_UUID', 'Owner', 'owner');`.
 4. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to Vercel for Production, Preview and Development, then redeploy.
 5. Install dependencies with `npm install`; run `npm run dev` locally or `npm run build` for a production build.
