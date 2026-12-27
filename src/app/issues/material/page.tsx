@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ModuleShell } from "@/components/module-shell";
+import { SessionGate } from "@/components/session-gate";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type Product = { id: string; name: string; plug_pieces_per_bag: number | null; standard_bullets_per_bag: number | null };
@@ -199,5 +200,5 @@ function OutsourceManager() {
 }
 
 export default function MaterialIssuancePage() {
-  return <ModuleShell title="Material issuance" eyebrow="OUTSOURCED WORK"><OutsourceManager /></ModuleShell>;
+  return <ModuleShell title="Material issuance" eyebrow="OUTSOURCED WORK"><SessionGate><OutsourceManager /></SessionGate></ModuleShell>;
 }
