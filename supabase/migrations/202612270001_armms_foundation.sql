@@ -11,12 +11,11 @@ create table public.user_profiles (
  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create table public.products (
- id uuid primary key default gen_random_uuid(), code text not null unique check (code in ('6FT','N50','ZL')), name text not null,
- plug_pieces_per_bag integer not null check (plug_pieces_per_bag > 0),
+ id uuid primary key default gen_random_uuid(), code text not null unique, name text not null unique,
+ plug_pieces_per_bag integer check (plug_pieces_per_bag > 0),
  standard_bullets_per_bag integer check (standard_bullets_per_bag > 0),
  standard_plug_bags_per_bullet_bag numeric(8,2) check (standard_plug_bags_per_bullet_bag > 0), active boolean not null default true,
- created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
- check ((code='ZL' and standard_bullets_per_bag is null and standard_plug_bags_per_bullet_bag is null) or (code in ('6FT','N50') and standard_bullets_per_bag is not null and standard_plug_bags_per_bullet_bag is not null))
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create table public.colors (id uuid primary key default gen_random_uuid(), name text not null unique, active boolean not null default true, created_at timestamptz not null default now());
 create table public.product_variants (
@@ -33,7 +32,7 @@ create table public.mold_operators (
  active boolean not null default true, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create table public.vendors (
- id uuid primary key default gen_random_uuid(), name text not null, phone text, address text, notes text, active boolean not null default true,
+ id uuid primary key default gen_random_uuid(), name text not null unique, phone text, address text, notes text, active boolean not null default true,
  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create table public.workers (
@@ -47,18 +46,18 @@ create table public.challans (
 );
 create table public.material_receipts (
  id uuid primary key default gen_random_uuid(), challan_id uuid not null unique references public.challans(id),
- supplier_id uuid references public.suppliers(id), mold_operator_id uuid references public.mold_operators(id),
+ supplier_id uuid references public.suppliers(id), mold_operator_id uuid references public.mold_operators(id), vendor_id uuid references public.vendors(id),
  status public.document_status not null default 'draft', received_on date not null default current_date, notes text, posted_at timestamptz,
  created_by uuid references public.user_profiles(id), created_at timestamptz not null default now(),
  check ((status='draft' and posted_at is null) or (status<>'draft' and posted_at is not null))
 );
 create table public.material_receipt_lines (
  id uuid primary key default gen_random_uuid(), receipt_id uuid not null references public.material_receipts(id),
- product_variant_id uuid not null references public.product_variants(id), plug_bags numeric(14,6) not null check (plug_bags>0),
+ product_variant_id uuid not null references public.product_variants(id), pieces_per_bag integer not null check (pieces_per_bag>0), plug_bags numeric(14,6) not null check (plug_bags>0),
  pieces_received numeric(14,3) not null check (pieces_received>0), notes text, created_at timestamptz not null default now()
 );
 create table public.bullet_receipts (
- id uuid primary key default gen_random_uuid(), challan_id uuid not null unique references public.challans(id), supplier_id uuid references public.suppliers(id),
+ id uuid primary key default gen_random_uuid(), challan_id uuid not null unique references public.challans(id), supplier_id uuid references public.suppliers(id), vendor_id uuid references public.vendors(id),
  status public.document_status not null default 'draft', received_on date not null default current_date, notes text, posted_at timestamptz,
  created_by uuid references public.user_profiles(id), created_at timestamptz not null default now(),
  check ((status='draft' and posted_at is null) or (status<>'draft' and posted_at is not null))
@@ -124,6 +123,7 @@ create table public.worker_ledger (
 );
 
 create index product_variants_product_idx on public.product_variants(product_id,active);
+create unique index products_name_ci_idx on public.products(lower(name));
 create index material_receipts_date_idx on public.material_receipts(received_on desc);
 create index bullet_receipts_date_idx on public.bullet_receipts(received_on desc);
 create index bullet_batches_product_idx on public.bullet_batches(product_id,created_at desc);
@@ -177,6 +177,40 @@ begin
  return result_id;
 end $$;
 
+create or replace function public.create_vendor(p_name text)
+returns uuid language plpgsql security definer set search_path=public as $$
+declare result_id uuid;
+begin
+ if not exists (select 1 from public.user_profiles where id=auth.uid() and active and role in ('owner','admin','manager')) then
+  raise exception 'You do not have permission to manage vendors';
+ end if;
+ if nullif(trim(p_name),'') is null then raise exception 'Vendor name is required'; end if;
+ insert into public.vendors(name) values(trim(p_name)) returning id into result_id;
+ return result_id;
+exception when unique_violation then raise exception 'This vendor already exists';
+end $$;
+
+create or replace function public.create_product(p_name text,p_color_name text,p_with_logo boolean default true,p_quality text default 'regular')
+returns uuid language plpgsql security definer set search_path=public as $$
+declare v_product_id uuid; v_color_id uuid; v_name text:=trim(p_name); v_code text;
+begin
+ if not exists (select 1 from public.user_profiles where id=auth.uid() and active and role in ('owner','admin','manager')) then
+  raise exception 'You do not have permission to manage the product catalog';
+ end if;
+ if nullif(v_name,'') is null then raise exception 'Product name is required'; end if;
+ if nullif(trim(p_color_name),'') is null then raise exception 'Product color is required'; end if;
+ if p_quality not in ('regular','export') then raise exception 'Choose Regular or Export quality'; end if;
+ if not p_with_logo and p_quality <> 'export' then raise exception 'Without logo products are configured as Export quality'; end if;
+ v_code:=v_name;
+ insert into public.products(code,name,plug_pieces_per_bag) values(v_code,v_name,null) on conflict do nothing;
+ select id into v_product_id from public.products where lower(name)=lower(v_name);
+ if v_product_id is null then raise exception 'Could not create product'; end if;
+ insert into public.colors(name) values(trim(p_color_name)) on conflict(name) do update set active=true returning id into v_color_id;
+ insert into public.product_variants(product_id,color_id,with_logo,quality) values(v_product_id,v_color_id,p_with_logo,p_quality) returning id into v_product_id;
+ return v_product_id;
+exception when unique_violation then raise exception 'This product color and quality variation already exists';
+end $$;
+
 create or replace function public.create_product_variant(p_product_id uuid,p_color_id uuid,p_with_logo boolean,p_quality text)
 returns uuid language plpgsql security definer set search_path=public as $$
 declare result_id uuid;
@@ -192,28 +226,30 @@ begin
 exception when unique_violation then raise exception 'This product variation already exists';
 end $$;
 
-create or replace function public.receive_plug_stock(p_product_variant_id uuid,p_pieces numeric,p_notes text default null)
+create or replace function public.receive_plug_stock(p_product_variant_id uuid,p_pieces_per_bag integer,p_bag_count integer,p_vendor_id uuid default null,p_notes text default null)
 returns uuid language plpgsql security definer set search_path=public as $$
 declare
- v_user uuid:=auth.uid(); v_receipt_id uuid; v_challan_id uuid; v_bag_size integer;
+ v_user uuid:=auth.uid(); v_receipt_id uuid; v_challan_id uuid; v_pieces numeric;
  v_challan_number text:='MR-'||to_char(clock_timestamp(),'YYYYMMDDHH24MISSMS')||'-'||substr(replace(gen_random_uuid()::text,'-',''),1,5);
 begin
  if not exists (select 1 from public.user_profiles where id=v_user and active and role in ('owner','admin','manager','operator')) then
   raise exception 'You do not have permission to post inventory';
  end if;
- if p_pieces is null or p_pieces<=0 or p_pieces<>trunc(p_pieces) then raise exception 'Enter a positive whole number of pieces'; end if;
- select p.plug_pieces_per_bag into v_bag_size from public.product_variants v join public.products p on p.id=v.product_id where v.id=p_product_variant_id and v.active and p.active;
- if v_bag_size is null then raise exception 'Select an active product'; end if;
+ if p_pieces_per_bag is null or p_pieces_per_bag<=0 then raise exception 'Enter pieces per bag'; end if;
+ if p_bag_count is null or p_bag_count<=0 then raise exception 'Enter a positive number of bags'; end if;
+ if not exists (select 1 from public.product_variants v join public.products p on p.id=v.product_id where v.id=p_product_variant_id and v.active and p.active) then raise exception 'Select an active product'; end if;
+ if p_vendor_id is not null and not exists (select 1 from public.vendors where id=p_vendor_id and active) then raise exception 'Select an active vendor'; end if;
+ v_pieces:=p_pieces_per_bag::numeric*p_bag_count::numeric;
  insert into public.challans(challan_number,challan_type,notes,created_by) values(v_challan_number,'material_receipt',p_notes,v_user) returning id into v_challan_id;
- insert into public.material_receipts(challan_id,status,notes,posted_at,created_by) values(v_challan_id,'posted',p_notes,now(),v_user) returning id into v_receipt_id;
- insert into public.material_receipt_lines(receipt_id,product_variant_id,plug_bags,pieces_received,notes)
- values(v_receipt_id,p_product_variant_id,p_pieces/v_bag_size,p_pieces,p_notes);
+ insert into public.material_receipts(challan_id,vendor_id,status,notes,posted_at,created_by) values(v_challan_id,p_vendor_id,'posted',p_notes,now(),v_user) returning id into v_receipt_id;
+ insert into public.material_receipt_lines(receipt_id,product_variant_id,pieces_per_bag,plug_bags,pieces_received,notes)
+ values(v_receipt_id,p_product_variant_id,p_pieces_per_bag,p_bag_count,v_pieces,p_notes);
  insert into public.stock_transactions(stock_type,product_variant_id,quantity_change,unit,source_table,source_id,posted_by)
- values('raw_plug',p_product_variant_id,p_pieces,'pieces','material_receipts',v_receipt_id,v_user);
+ values('raw_plug',p_product_variant_id,v_pieces,'pieces','material_receipts',v_receipt_id,v_user);
  return v_receipt_id;
 end $$;
 
-create or replace function public.receive_bullet_batch(p_product_id uuid,p_actual_bullets numeric,p_batch_reference text default null,p_notes text default null)
+create or replace function public.receive_bullet_batch(p_product_id uuid,p_actual_bullets numeric,p_batch_reference text default null,p_notes text default null,p_vendor_id uuid default null)
 returns uuid language plpgsql security definer set search_path=public as $$
 declare
  v_user uuid:=auth.uid(); v_receipt_id uuid; v_challan_id uuid; v_batch_id uuid;
@@ -224,8 +260,9 @@ begin
  end if;
  if p_actual_bullets is null or p_actual_bullets<=0 or p_actual_bullets<>trunc(p_actual_bullets) then raise exception 'Enter the actual positive whole bullet count'; end if;
  if not exists (select 1 from public.products where id=p_product_id and active) then raise exception 'Select an active product type'; end if;
+ if p_vendor_id is not null and not exists (select 1 from public.vendors where id=p_vendor_id and active) then raise exception 'Select an active vendor'; end if;
  insert into public.challans(challan_number,challan_type,notes,created_by) values(v_challan_number,'bullet_receipt',p_notes,v_user) returning id into v_challan_id;
- insert into public.bullet_receipts(challan_id,status,notes,posted_at,created_by) values(v_challan_id,'posted',p_notes,now(),v_user) returning id into v_receipt_id;
+ insert into public.bullet_receipts(challan_id,vendor_id,status,notes,posted_at,created_by) values(v_challan_id,p_vendor_id,'posted',p_notes,now(),v_user) returning id into v_receipt_id;
  insert into public.bullet_batches(receipt_id,product_id,batch_reference,actual_bullets,notes)
  values(v_receipt_id,p_product_id,nullif(trim(p_batch_reference),''),p_actual_bullets,p_notes) returning id into v_batch_id;
  insert into public.stock_transactions(stock_type,bullet_batch_id,quantity_change,unit,source_table,source_id,posted_by)
@@ -234,13 +271,17 @@ begin
 end $$;
 
 revoke all on function public.create_color(text) from public;
+revoke all on function public.create_vendor(text) from public;
+revoke all on function public.create_product(text,text,boolean,text) from public;
 revoke all on function public.create_product_variant(uuid,uuid,boolean,text) from public;
-revoke all on function public.receive_plug_stock(uuid,numeric,text) from public;
-revoke all on function public.receive_bullet_batch(uuid,numeric,text,text) from public;
+revoke all on function public.receive_plug_stock(uuid,integer,integer,uuid,text) from public;
+revoke all on function public.receive_bullet_batch(uuid,numeric,text,text,uuid) from public;
 grant execute on function public.create_color(text) to authenticated;
+grant execute on function public.create_vendor(text) to authenticated;
+grant execute on function public.create_product(text,text,boolean,text) to authenticated;
 grant execute on function public.create_product_variant(uuid,uuid,boolean,text) to authenticated;
-grant execute on function public.receive_plug_stock(uuid,numeric,text) to authenticated;
-grant execute on function public.receive_bullet_batch(uuid,numeric,text,text) to authenticated;
+grant execute on function public.receive_plug_stock(uuid,integer,integer,uuid,text) to authenticated;
+grant execute on function public.receive_bullet_batch(uuid,numeric,text,text,uuid) to authenticated;
 
 -- Catalog specifications only; no on-hand inventory is seeded.
 insert into public.products(code,name,plug_pieces_per_bag,standard_bullets_per_bag,standard_plug_bags_per_bullet_bag)

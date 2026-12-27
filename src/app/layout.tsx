@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./modules.css";
+import "./inventory.css";
 
 export const metadata: Metadata = {
   title: "ARMMS | Al-Razzaq Manufacturing",

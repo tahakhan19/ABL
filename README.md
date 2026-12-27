@@ -4,7 +4,7 @@ Manufacturing and outsourced fitment tracking for plugs, bullets, workers and fi
 
 ## Current build
 
-The first slice includes the responsive dashboard shell and the initial PostgreSQL schema. Product variations are created from the 6FT, N50 and ZL catalog with configurable colors, logo status and quality. Plug receipts and actual bullet batches are entered from the single Inventory screen. The dashboard intentionally displays no stock quantities until Supabase is configured; product specifications in the migration are configuration, not inventory.
+Product names are user-created (for example, `650`) with a color, logo and quality variation. Inventory plug receipts capture the selected product, pieces per bag, number of bags and vendor; total pieces are calculated and displayed. Bullet batches are entered on the same screen with their actual count and vendor. The dashboard intentionally displays no stock quantities until Supabase is configured; product specifications in the migration are configuration, not inventory.
 
 ## Setup
 
