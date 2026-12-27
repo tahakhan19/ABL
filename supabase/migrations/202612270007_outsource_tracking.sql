@@ -34,7 +34,7 @@ create function public.receive_plug_stock(
   p_notes text default null,
   p_with_bullet boolean default false
 )
-returns uuid language plpgsql security definer set search_path = public as $
+returns uuid language plpgsql security definer set search_path = public as $receive_plug_stock$
 declare
   v_user uuid := auth.uid();
   v_receipt_id uuid;
@@ -63,7 +63,7 @@ begin
   values ('raw_plug', p_product_variant_id, v_pieces, 'pieces', 'material_receipts', v_receipt_id, v_user, coalesce(p_with_bullet, false));
   return v_receipt_id;
 end;
-$;
+$receive_plug_stock$;
 revoke all on function public.receive_plug_stock(uuid, integer, integer, uuid, text, boolean) from public;
 grant execute on function public.receive_plug_stock(uuid, integer, integer, uuid, text, boolean) to authenticated;
 
