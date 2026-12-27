@@ -54,8 +54,12 @@ function InventoryManager() {
       supabase.from("bullet_receipts").select("id,vendor_id,received_on").eq("status", "posted").order("received_on", { ascending: false }),
       supabase.from("bullet_batches").select("id,product_id,receipt_id,batch_reference,actual_bullets"),
     ]);
-    const results = [productResult, colorResult, variantResult, vendorResult, balanceResult, lineResult, materialResult, bulletResult, batchResult];
-    if (results.some((result) => result.error)) { setError("Could not load inventory. Check that the latest ARMMS migration has been applied and staff access is set."); return; }
+    const failedQuery = ([
+      ["products", productResult.error], ["colors", colorResult.error], ["product_variants", variantResult.error],
+      ["vendors", vendorResult.error], ["stock_balances", balanceResult.error], ["material_receipt_lines", lineResult.error],
+      ["material_receipts", materialResult.error], ["bullet_receipts", bulletResult.error], ["bullet_batches", batchResult.error],
+    ] as const).find((entry) => entry[1] !== null);
+    if (failedQuery) { setError(`Inventory could not load ${failedQuery[0]}: ${failedQuery[1]?.message ?? "unknown database error"}`); return; }
     const nextProducts = (productResult.data ?? []) as Product[];
     const nextVariants = (variantResult.data ?? []) as Variant[];
     const nextVendors = (vendorResult.data ?? []) as Vendor[];
