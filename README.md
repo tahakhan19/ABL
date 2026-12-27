@@ -9,7 +9,7 @@ Product names are user-created (for example, `650`) with a color, logo and quali
 ## Setup
 
 1. Create or select the Supabase project for ARMMS.
-2. Apply both migrations in order: `supabase/migrations/202612270001_armms_foundation.sql`, then `supabase/migrations/202612270002_custom_products_and_vendors.sql`. If a project already applied the first migration, apply only the second one.
+2. Apply migrations in order: `202612270001_armms_foundation.sql`, `202612270002_custom_products_and_vendors.sql`, and `202612270003_refresh_product_rpc.sql`. If the first two have already been applied, apply only `003` to refresh the product RPC.
 3. Connect the existing Supabase project to the `abl1` Vercel project through the Supabase Vercel integration. Confirm `NEXT_PUBLIC_SUPABASE_URL` and either `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` are synced.
 4. In Supabase Authentication, create the initial staff login. Add its user ID to `public.user_profiles` as the owner, for example: `insert into public.user_profiles (id, full_name, role) values ('AUTH_USER_UUID', 'Owner', 'owner');`.
 5. Redeploy `abl1` after the environment variables have synced.

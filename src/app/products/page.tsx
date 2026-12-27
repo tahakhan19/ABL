@@ -45,7 +45,13 @@ function ProductManager() {
     setBusy(true);
     const { error: rpcError } = await supabase.rpc("create_product", { p_name: productName.trim(), p_color_name: colorName.trim(), p_with_logo: withLogo, p_quality: quality });
     setBusy(false);
-    if (rpcError) { setError(rpcError.message); return; }
+    if (rpcError) {
+      const detail = rpcError.message.toLowerCase();
+      setError(detail.includes("schema cache") || detail.includes("could not find the function")
+        ? "Supabase is missing the product-creation function. Apply migration 002, then 003, in the Supabase SQL Editor and try again."
+        : rpcError.message);
+      return;
+    }
     setMessage(`${productName.trim()} in ${colorName.trim()} was created and is ready for inventory.`); setProductName(""); setColorName(""); await load();
   }
 
