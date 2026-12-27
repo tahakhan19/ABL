@@ -15,7 +15,7 @@ create or replace view public.stock_balances with (security_invoker = true) as
   group by stock_type, product_variant_id, bullet_batch_id, unit, with_bullet;
 
 drop function if exists public.receive_plug_stock(uuid, integer, integer, uuid, text);
-create function public.receive_plug_stock(
+create or replace function public.receive_plug_stock(
   p_product_variant_id uuid,
   p_pieces_per_bag integer,
   p_bag_count integer,
